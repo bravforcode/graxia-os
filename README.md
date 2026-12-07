@@ -1,152 +1,98 @@
-# Graxia OS — Personal AI Chief of Staff
+# Graxia OS
 
-<p align="center">
-  <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" />
-  <img src="https://img.shields.io/badge/React_18-61DAFB?style=for-the-badge&logo=react&logoColor=black" />
-  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" />
-  <img src="https://img.shields.io/badge/PostgreSQL-336791?style=for-the-badge&logo=postgresql&logoColor=white" />
-  <img src="https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white" />
-  <img src="https://img.shields.io/badge/Celery-37814A?style=for-the-badge&logo=celery&logoColor=white" />
-  <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" />
-  <img src="https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" />
-</p>
+A self-hosted system that runs my freelance, competition and job pipeline. It finds leads, scores them, drafts proposals and follow-ups, and waits for my approval before anything goes out. It also tracks revenue and what the AI calls cost.
 
-> **Find leads, draft outreach, manage approvals, and track revenue — autonomously, with human oversight at every decision.** Your personal sovereign OS for freelance, competition, and job pipelines.
+I built it for my own work. A company found this repository on GitHub and invited me to a job interview because of it.
 
-<p align="center">
-  <a href="#quickstart"><img src="https://img.shields.io/badge/Quickstart-3_commands-0ea5e9?style=for-the-badge" /></a>
-  <a href="https://github.com/bravforcode/graxia-os/actions"><img src="https://img.shields.io/github/actions/workflow/status/bravforcode/graxia-os/ci.yml?label=CI&style=for-the-badge" /></a>
-  <img src="https://img.shields.io/badge/Coverage-Canonical_Tests-10b981?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/License-MIT-0f172a?style=for-the-badge" />
-</p>
+[![CI](https://img.shields.io/github/actions/workflow/status/bravforcode/graxia-os/ci.yml?label=CI)](https://github.com/bravforcode/graxia-os/actions)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
----
+## What it does
 
-### Demo
+| Step | How |
+| --- | --- |
+| Find | Scrapers and scheduled jobs pull opportunities from freelance boards, job sites, competitions and events. I can also add leads by hand. |
+| Score | Agents rate each lead on fit, risk, effort and timing, and suggest a next action. A model router sends easy work to cheap models and hard work to stronger ones. |
+| Draft | Proposal, briefing and follow-up drafts land in an approval queue. Nothing is sent until I approve it. |
+| Track | Opportunities move through submissions, email threads and revenue metrics. LLM spend is capped and logged per model tier. |
+| Remember | Projects, contacts, daily notes and weekly reviews sync to my Obsidian vault. |
 
+Alerts and daily briefings reach me through a Telegram bot.
 
-**Control plane: opportunities → drafts → approvals → tasks → costs → event bus (React 18 + FastAPI)**
-
-```bash
-# Run it yourself in 30 seconds:
-docker compose --env-file .env.dev -f config/docker-compose.dev.yml up
-# Frontend: http://localhost:5173
-```
-
----
-
-### Why Graxia OS
-
-Solo operators drown in leads, inboxes, and follow-ups. Graxia OS is a **control plane**, not a dashboard — it consolidates:
-
-- **Discovery** from freelance boards, competitions, job sites, network leads, events
-- **Scoring** via AI (fit / risk / effort / timing / next action) with cost-aware model routing
-- **Execution** via Celery workers (scan, briefing, follow-up, email, backup, weekly review)
-- **Knowledge** sync to Obsidian second brain — projects, contacts, tasks never leave your system
-
-**342 commits · production shape via Docker Compose + Supabase · 15+ Grafana alerts**
-
----
-
-### Architecture
+## Architecture
 
 ```mermaid
 graph TD
-  A[Sources: Freelance / Jobs / Inbox / Calendar / n8n] --> B[Scrapers & Adapters]
-  B --> C[FastAPI Control Plane /api/v1]
-  C --> D[Agents: Scout, Scorer, Drafter, Decision Engine]
-  D --> E[Model Router: OpenClaw primary / Gemini fallback]
-  E --> F[(Supabase PostgreSQL)]
-  C --> G[Redis: Cache + Celery Broker]
-  G --> H[Celery Workers: critical / default / background / dlq]
-  H --> I[React 18 Control Plane :5173]
-  H --> J[Telegram Alerts]
-  H --> K[Obsidian Second Brain Sync]
-  C --> L[Monitoring: Prometheus + Grafana + Loki + Sentry]
+  A[Freelance boards, job sites, inbox, calendar, n8n] --> B[Scrapers and adapters]
+  B --> C[FastAPI control plane /api/v1]
+  C --> D[Agents: scout, scorer, drafter, decision engine]
+  D --> E[Model router: OpenClaw, Gemini fallback]
+  C --> F[(PostgreSQL on Supabase)]
+  C --> G[Redis cache and Celery broker]
+  G --> H[Celery workers: critical, default, background, dead-letter]
+  H --> I[React control panel]
+  H --> J[Telegram alerts]
+  H --> K[Obsidian sync]
+  C --> L[Prometheus, Grafana, Loki, Sentry]
 ```
 
-**Stack:** FastAPI + SQLAlchemy async + Alembic + PostgreSQL/Supabase · Redis + Celery Beat · React 18 + TypeScript + Vite + Bun · Caddy + n8n · Prometheus/Grafana/Loki
+| Layer | Tech |
+| --- | --- |
+| Backend | FastAPI, async SQLAlchemy, Alembic, JWT auth with CSRF protection and rate limiting |
+| Jobs | Celery and Celery Beat on Redis, with a dead-letter queue |
+| Data | PostgreSQL (Supabase in production), SQLite fallback for offline development |
+| Frontend | React 18, TypeScript, Vite, Bun, Zustand, TanStack Query, Storybook |
+| Infra | Docker Compose, Caddy, n8n, Ollama |
+| Monitoring | Prometheus, Grafana dashboards, Loki, Alertmanager rules, Sentry |
 
----
+The agents live in `backend/app/agents/` (lead hunter, job hunter, competition scout, scorer, drafter, follow-up, email manager, briefer, Obsidian sync and others).
 
-### Quickstart (3 commands)
+## Run it locally
 
 ```bash
 git clone https://github.com/bravforcode/graxia-os.git
 cd graxia-os
-cp .env.example .env  # set DATABASE_URL, SECRET_KEY, ADMIN_DEFAULT_EMAIL/PASSWORD
+cp .env.example .env.development   # set DATABASE_URL, SECRET_KEY, ADMIN_DEFAULT_EMAIL and ADMIN_DEFAULT_PASSWORD
+docker compose -f config/docker-compose.dev.yml up
 ```
+
+| Service | Address |
+| --- | --- |
+| API | http://localhost:8000 (docs at `/docs`, health at `/health`) |
+| Control panel | http://localhost:5173 |
+| n8n | http://localhost:5678 |
+
+Set `USE_SQLITE_FALLBACK=true` to run without Postgres.
+
+## Tests
+
+The backend has about 1,600 pytest tests in `backend/tests/`. They run on SQLite for speed and are checked against PostgreSQL before a production release. The frontend has Vitest unit tests, Playwright end-to-end tests and Storybook.
 
 ```bash
-# Dev (with fallback without Postgres)
-# Add USE_SQLITE_FALLBACK=true for offline dev
-docker compose --env-file .env.dev -f config/docker-compose.dev.yml up
+make verify   # backend tests, OpenAPI export, frontend lint and build
 ```
 
-- API: http://localhost:8000 — docs at `/docs` · health at `/health` & `/api/v1/system/health`
-- Frontend: http://localhost:5173
-- n8n: http://localhost:5678
+GitHub Actions runs CI, a security gate and the required test and scan checks.
 
-**Prod (Supabase always-on):**
+## Production
+
 ```bash
-cp .env.production.template .env.production  # fill ALL placeholders — strict validation
-make supabase-preflight && make supabase-prod-migrate && make supabase-prod-up
+cp .env.production.template .env.production   # every placeholder must be filled; startup validation is strict
+make supabase-preflight
+make supabase-prod-migrate
+make supabase-prod-up
 ```
 
-Full runbook: [`docs/SUPABASE_PRODUCTION.md`](docs/SUPABASE_PRODUCTION.md)
+The full runbook is in [docs/SUPABASE_PRODUCTION.md](docs/SUPABASE_PRODUCTION.md).
 
----
+## Still to do
 
-### Features — What Operator Gets
+- Verify Google Workspace, Telegram and the LLM providers against live credentials
+- Run end-to-end tests against the live stack and add a Lighthouse accessibility audit
+- Rewrite `backend/tests_legacy/` against the current `/api/v1`
 
-| Capability | Detail |
-|---|---|
-| **Lead Discovery** | Multi-source scrapers + scheduled jobs + manual input |
-| **AI Scoring** | Fit/risk/effort/timing with cheap/mid/high model tiers |
-| **Draft & Follow-up** | Proposal drafts + briefing + follow-up with approval gate |
-| **Revenue Pipeline** | Opportunities → Submissions → Email threads → Metrics |
-| **Cost Control** | LLM usage ceilings + token tracking per tier |
-| **Second Brain** | Obsidian daily note / weekly review / context sync |
+## Author
 
----
+Phirawit Jitnarong, Computer Science student at Burapha University. [LinkedIn](https://www.linkedin.com/in/phirawit-jitnarong/) · [GitHub](https://github.com/bravforcode)
 
-### Results & Verification
-
-- **Backend canonical tests:** `backend/tests/` (SQLite fallback for determinism, verified against PostgreSQL before prod)
-- **Frontend:** lint + unit + e2e (Playwright) + Storybook + `bun run build`
-- **Verification entry:**
-  ```powershell
-  .\verify.ps1        # Windows full
-  make verify         # or make
-  ```
-- **OpenAPI:** `cd backend && python scripts/export_openapi.py --output openapi.json`
-
----
-
-### Tech Stack (Badges)
-
-| Layer | Tech |
-|---|---|
-| **Backend** | FastAPI · SQLAlchemy async · Alembic · JWT + CSRF + rate limit |
-| **Data** | Supabase PostgreSQL · Redis · Celery Beat |
-| **Frontend** | React 18 · TypeScript · Vite · Bun · Zustand · TanStack Query |
-| **Infra** | Docker Compose · Caddy · n8n · Prometheus/Grafana/Loki/Flower |
-| **AI** | OpenClaw (primary) · Gemini (fallback) · Model Router |
-
----
-
-### Roadmap
-
-- [x] Control plane + approval gates + Celery beat (daily backup, DLQ, scan, briefing)
-- [ ] Live Google Workspace + Telegram + LLM verification on real creds
-- [ ] Broaden E2E on live stack + Lighthouse/accessibility audit
-- [ ] Rewrite `backend/tests_legacy/` against current `/api/v1`
-
----
-
-### Contact
-
-**Phirawit Jitnarong — Strategic Full-Stack & AI Engineer**
-`nxme176@gmail.com` · [LinkedIn](https://www.linkedin.com/in/%E0%B8%9E%E0%B8%B5%E0%B8%A3%E0%B8%A7%E0%B8%B4%E0%B8%8A%E0%B8%8D%E0%B9%8C-%E0%B8%88%E0%B8%B4%E0%B8%95%E0%B8%93%E0%B8%A3%E0%B8%87%E0%B8%84%E0%B9%8C-0000393a4) · [Fastwork](https://fastwork.co/user/bravforcode?source=search)
-
-
+MIT licensed. See [LICENSE](LICENSE).
